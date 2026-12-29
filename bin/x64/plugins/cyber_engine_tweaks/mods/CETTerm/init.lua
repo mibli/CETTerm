@@ -1,5 +1,5 @@
 -- [Temporary] CET compatibility and history serialization experiment.
--- Fixed harmless fixtures only; no external commands, transports, or history writes.
+-- Fixed harmless fixtures only; no external command endpoint or history writes.
 
 local prefix = "[CETTerm probe] "
 
@@ -125,6 +125,8 @@ local function run()
     end
 end
 
+local bridge = require("bridge")
+
 local firstUpdate = true
 local afterOverlayClose = false
 
@@ -135,6 +137,8 @@ registerForEvent("onUpdate", function()
         firstUpdate = false
     end
 
+    bridge.update()
+
     if afterOverlayClose then
         report("onUpdate observed after overlay close")
         afterOverlayClose = false
@@ -143,5 +147,7 @@ end)
 registerForEvent("onOverlayClose", function()
     afterOverlayClose = true
 end)
+
+registerForEvent("onShutdown", bridge.stop)
 
 return { run = run }

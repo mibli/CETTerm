@@ -1,36 +1,42 @@
 # CETTerm
 
-A companion to an installed, unmodified Cyber Engine Tweaks. This initial
-scaffold is a **[Temporary] Lua experiment**, not a functional terminal.
+A companion to an installed, unmodified Cyber Engine Tweaks. This
+**[Temporary] RTTI round-trip experiment** is not yet a functional terminal.
 
 Target reference: CET v1.40.0 (`b96096cba5f31f6d941d7204c8a0fe02a5ab2660`).
-No CET source, SDK, native DLL, transport, or history mutation is included.
+Lua integration observed on CET v1.39.2 with game 2.51 (3.0.88.65183).
+The native probe targets that game version via the pinned RED4ext SDK.
+No CET source is bundled or patched.
 
 ## Local build
 
-Requires Meson 1.3+, Ninja, Bash, Git (for development), and zip. The current
-Lua-only probe requires no C++ compiler. Cross files and the generic archive
-assembler are reused from the SkinShaker-C77 `feat-meson` branch; the compiler
-cache override points to the existing xwin cache. No new dependency is required
-for cross-compilation until a real native source target is added.
-
-```sh
-meson setup build/host
-meson compile -C build/host package
-```
-
-The output is `build/host/CETTerm-probe.zip`. For the future Windows C++ build
-configuration, use:
+Requires Meson 1.3+, Ninja, Bash, Git, and zip. For the Windows native target
+also provide clang-cl, lld-link, llvm-lib, and the xwin headers/libraries.
+The cross files and SDK wrap reuse SkinShaker-C77's `feat-meson` approach.
 
 ```sh
 meson setup build/windows \
   --cross-file meson/windows-msvc.ini \
   --cross-file meson/container-xwin.ini
+meson compile -C build/windows package
 ```
 
 The second cross file is optional; without it the first uses `.tools/xwin`.
-The current scaffold intentionally does not declare a C++ language or a native
-target yet. No install or build step modifies the game.
+With it, xwin must already be under `/opt/skinshaker-cache/xwin`. The output is
+`build/windows/CETTerm-rtti-probe.zip`, including the DLL, CET Lua files,
+DumbLuaParser and both dependency licenses. `meson compile -C build/windows native`
+builds only the plugin. No build step modifies the game.
+
+The Lua-only package is still available for the original compatibility probe:
+
+```sh
+meson setup build/host -Dbuild_tests=true
+meson compile -C build/host package
+meson test -C build/host --print-errorlogs
+```
+
+On Linux the native plugin is disabled in this configuration. The Lua-only
+ZIP reports the missing RTTI bridge once and retains the original probe.
 
 ## Validation
 
@@ -38,41 +44,48 @@ target yet. No install or build step modifies the game.
 meson compile -C build/host check
 meson compile -C build/host lint
 meson compile -C build/host format
+lua tests/execution.lua
 ```
 
-These targets require StyLua or lua-language-server. Formatting targets only
-CETTerm's Lua, never the imported parser.
+The first three targets require StyLua or lua-language-server. Formatting targets
+only CETTerm's Lua, never the imported parser. The portable exchange tests use
+only the standard library, and the Lua test uses no game objects.
 
 ## In-game experiment
 
-1. Extract the probe ZIP into the Cyberpunk installation directory, with CET
-   already installed.
-2. Launch the game or reload CET mods. Open the original CET console and inspect
-   messages prefixed `[CETTerm probe]`.
-3. Compare API types in the original console by entering:
+1. Extract the Windows RTTI probe ZIP into the Cyberpunk installation directory,
+   with CET and RED4ext already installed. Restart the game.
+2. Open the original CET console. The prior compatibility and parser probes still
+   run; the first CET update opens a native session and retrieves one fixed
+   multiline command:
 
    ```lua
-   print(type(Game), type(TweakDB), type(GameOptions), type(GetMod), type(NewObject), type(GetSingleton), type(Override), type(Observe), type(ObserveBefore), type(ObserveAfter), type(ImGui), type(print), type(loadstring))
+   local number = 40
+   print("CETTerm RTTI", type(Game))
+   return number + 2, "first\n    second", nil
    ```
 
-   The probe prints the same API types by name in its own sandbox. The
-   presence/type of each API is preliminary evidence, not proof of full parity.
-4. Verify that the probe's output arrives in the original CET console, and that
-   DumbLuaParser loads. Each fixed fixture is evaluated before and after compact
-   serialization. Only equal results with a single-line representation are
-   considered export candidates. No CET history is changed.
-5. Close the overlay and reopen it. The probe reports if an update occurred
-   after the close event. Optionally rerun the probe from the CET console with
-   `GetMod("CETTerm").run()`.
+3. Look for `[CETTerm RTTI]` session, received request and completion messages in
+   CET's console or scripting.log. The RED4ext plugin log should contain
+   `[Temporary] RTTI round trip: PASS`, with ID, status, output and values.
+   The native check compares the actual round-trip data, including the newline
+   and trailing nil. A failure is useful evidence; do not assume the ABI is
+   validated if these messages are missing.
+4. Reload CET mods (or restart) and verify that the next session and request IDs
+   within the same process increase. Close the overlay and reopen it to confirm
+   the existing close/update probe still reports.
 
-The fixed fixtures cover line comments, indentation and multiline string values,
-and escaped whitespace. No user-supplied commands, network access, native
-threads or persistent state changes are part of the probe.
+The probe does not install a terminal, accept external commands, modify game
+state, read CET logs as a result transport, or edit history. Remove the CETTerm
+mod and RED4ext plugin directories to uninstall.
 
-Remove the CETTerm mod directory to uninstall this experiment.
+See [Lua evidence](docs/ai/cet-lua-probe.md) and
+[RTTI probe boundaries](docs/ai/cet-rtti-probe.md).
 
 ## Third-party code
 
-DumbLuaParser 2.3.0 is copied unchanged under `external/DumbLuaParser/`; see
-its UPSTREAM.md and MIT license. The package carries its license alongside the
-Lua file. No license for CETTerm's own source is selected by this scaffold.
+DumbLuaParser 2.3.0 is copied unchanged under `external/DumbLuaParser/`; see its
+UPSTREAM.md and MIT license. RED4ext.SDK is fetched via a Meson wrap pinned to
+`f9b8e142ef2c151025190fa0ab8210f3d94429bc` (same pin as SkinShaker-C77).
+Its license is included in the native ZIP. No license for CETTerm's own source
+is selected by this scaffold.
