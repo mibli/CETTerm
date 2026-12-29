@@ -1,16 +1,10 @@
 MOD := bin/x64/plugins/cyber_engine_tweaks/mods/CETTerm
-SOURCES := $(addprefix $(MOD)/,init.lua config.lua execution.lua history.lua)
-ARCHIVE := dist/CETTerm.zip
 LUA ?= luajit
 
 .PHONY: package test check lint format clean
 
-package: $(ARCHIVE)
-
-$(ARCHIVE): $(SOURCES) Makefile
-	mkdir -p dist
-	zip -qX - $(SOURCES) > $@.tmp
-	mv $@.tmp $@
+package:
+	bash tools/package.sh
 
 test:
 	$(LUA) tests/execution.lua
@@ -26,4 +20,4 @@ format:
 	stylua $(MOD) tests
 
 clean:
-	rm -f $(ARCHIVE) $(ARCHIVE).tmp
+	rm -f dist/[0-9]*.[0-9]*.[0-9]*/CETTerm.zip

@@ -20,7 +20,7 @@ console with features You missed!
 
 ## Installation
 
-Install CET first, then import `CETTerm.zip` into Your favourite Mod Manager
+Install CET first, then import the CETTerm ZIP into Your favourite Mod Manager
 and enable it. Disable older CETTerm packages that use the same mod path.
 CETTerm needs only CET. It was tested with CET v1.39.2 and game 2.51
 (3.0.88.65183).
@@ -45,19 +45,24 @@ Or check [USAGE.md](USAGE.md) for more detailed instructions.
 
 ## Development
 
-To build simply use:
+Run `make` from a clean Git checkout at a release tag. Packaging requires
+Git, Bash, GNU Make and Info-ZIP. Include tags when cloning.
+
+For example, `v1.0.0` produces `dist/1.0.0/CETTerm.zip`. Upload that ZIP
+to [CETTerm on Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/42821)
+and enter `1.0.0` as the file version. The ZIP contains the four Lua files
+and the MIT license. Mod managers handle download and install metadata.
+
+Packaging stops if HEAD has zero or multiple matching
+`vMAJOR.MINOR.PATCH` tags, or Git reports staged, modified or untracked files.
+
+Tests and checks work without a release tag.
 
 ```bash
-make
-```
-
-Additional targets are:
-
-```
-make package    # packages the CETTerm.zip
-make test       # runs the execution and history tests with LuaJIT.
-#  Use `make test LUA=lua` to select another Lua interpreter.
-make check      # also runs lua-language-server and StyLua checks.
-make format     # formats the mod and tests with StyLua.
-make clean      # removes the generated archive and its temporary file.
+make package    # same as make
+make test       # run the execution and history tests with LuaJIT
+make test LUA=lua
+make check      # run tests, lua-language-server and StyLua checks
+make format     # format the mod and tests with StyLua
+make clean      # remove packaged CETTerm releases from dist/
 ```
