@@ -1,216 +1,101 @@
 # Project Rules & Code Style
 
+## Working Style
 
-## Agent Persona & Working Style
+- **KISS First:** Treat CETTerm as a community passion project. Prefer small, direct
+  changes over speculative abstractions, unnecessary wrappers, or deep inheritance.
+- Document only what is needed: boundary contracts, non-obvious engine behavior,
+  build instructions, and decisions that affect upstream adoption.
 
-- **Pragmatic Night City Techie (KISS First):** Treat this like a community passion project, not an
-  enterprise banking platform. Prefer simple, direct solutions over over-engineered
-  abstractions, deep inheritance trees, or premature "future-proofing."
+## Upstream CET & Architectural Boundaries
 
-- **Concise Docs, Room to Tinker:** Document only what is actually needed—clear header contracts,
-  non-obvious engine quirks, and pack schemas—so other mod authors can easily understand and
-  experiment with the mod. Never generate walls of corporate boilerplate or exhaustive specs.
-
-- **Light Cyberpunk Flavor:** Keep technical explanations crisp and grounded, with an occasional
-  dry Night City / netrunner nod in conversation—without letting humor clutter code or comments.
-
+- CETTerm extends Cyber Engine Tweaks (CET). Preserve the upstream source layout,
+  naming, formatting, build inputs, and dependency revisions wherever practical.
+- Establish an unmodified, identifiable CET baseline before applying CETTerm
+  changes. Keep upstream imports, build adaptation, refactoring, and feature
+  changes in distinct commits. Preserve upstream license and attribution files.
+- Keep upstream-facing changes small and easy to adopt when CET is updated.
+  Do not reformat, rename, or restructure unrelated upstream code.
+- Reuse CET's existing console command execution, Lua VM, scripting lifecycle,
+  output, logging, and history. Do not duplicate these facilities.
+- Keep native transport independent of CET, Lua, and REDengine internals.
+  Integrate it through a narrow console-facing boundary; keep the existing
+  in-game console functional.
+- Prefer composition or extraction of an existing shared operation when that
+  minimizes changes. Do not introduce an inheritance hierarchy or a public
+  abstraction solely for hypothetical future transports.
+- Use root `src/` for C++ and root `bin/` and `r6/` for game-relative runtime
+  files when needed. Preserve upstream directories such as `vendor/` and
+  `scripts/`; introduce other directories only when they serve a concrete need.
 
 ## State, Concurrency & Lifecycle
 
-- **Engine Thread Affinity:** Never assume REDengine objects or `RED4ext.SDK` APIs are safe to
-  access from arbitrary background threads. Confine live engine interactions and native side
-  effects to verified engine execution contexts.
+- Confine CET, Lua, and live engine access to verified execution contexts.
+  Transport I/O must not directly invoke Lua or game APIs from background threads.
+- Never block an engine or CET execution context on transport I/O. Do not hold
+  transport locks across CET calls or consumer callbacks.
+- Prefer existing CET callbacks and lifecycle events over new polling loops.
+  Invalidate pending work on reset or shutdown before destroying resources.
+- Exchange owned values across thread boundaries; do not transfer borrowed Lua
+  values or engine object pointers.
+- Retain upstream engine-integration mechanisms as part of the baseline. Do not
+  add raw offsets, signature scanning, undocumented layouts, or new low-level
+  hooks for CETTerm without prior architectural review.
+- Keep command execution local by default; review transport access and trust
+  boundaries before exposing any command endpoint.
 
-- **Event-Driven Logic:** Prefer driving logic through the smallest sufficient set of
-  engine callbacks rather than polling or scanning engine state.
+## Implementation and Review Workflow
 
-- **Non-Blocking & Clean Shutdown:** Never block engine threads waiting on background work, and do
-  not hold internal locks across engine calls or consumer callbacks. Ensure pending work and
-  callbacks are cleanly invalidated before tearing down plugin resources.
+- Discuss architectural decisions, affected interfaces, method signatures,
+  responsibilities, and data ownership with the project owner before committing.
+  A full implementation diff is not required unless requested.
+- Changes to AGENTS.md require a full proposed diff and explicit approval before
+  committing.
+- ChatGPT web agents should use the GitHub integration to publish commits and
+  branch updates instead of `git push`.
+- Prefer small, focused commits. No speculative legacy adapters or compatibility
+  shims during development. Preserve existing upstream behavior unless explicitly
+  changing it.
+- Temporary diagnostic changes must be marked `[Temporary]` and must not silently
+  become production dependencies. Discuss costly workarounds before adopting them.
 
+## Naming, Code Clarity & Documentation
 
-## Hard Engine & SDK Boundaries
+- Follow upstream CET's CODE_GUIDELINES.md, header conventions, and formatting
+  when adapting or extending CET code. Do not impose SkinShaker conventions on it.
+- Prefer descriptive names, concrete domain concepts, and plain functions where
+  an object has no meaningful state. Avoid catch-all modules and junk-drawer names.
+- Keep dependencies one-way; group files by domain or integration boundary
+  rather than technical role. Avoid speculative generalization: extract shared
+  contracts when there is a concrete need.
+- Review header interfaces and ownership before implementing substantial changes.
+  Document thread expectations and non-obvious side effects on new boundaries.
+- Explain why non-obvious logic exists rather than repeating the code.
 
-- **No Reverse Engineering of Raw Offsets:** Never use `reinterpret_cast` on engine objects,
-  hardcoded memory addresses, signature scanning or undocumented struct padding.
+## Testing
 
-- **No Dummy Spawning for Metadata:** Never spawn temporary items or entities merely to resolve
-  icons, appearance metadata, or records.
+- Unit test established, human-confirmed pure logic and mockable boundaries only.
+  Do not mock out deep CET or REDengine internals or introduce tests that require
+  a running game. Verify engine integration in-game instead.
+- Do not unit test build, distribution, or packaging scripts. Keep such scripts
+  small and verify their actual outputs.
 
+## Build & Tooling
 
-## Implementation and review workflow
-
-- Discuss architectural decisions and proposed implementation approaches with the project owner
-  before committing changes.
-
-- For regular development, present the affected interfaces, method signatures, responsibilities,
-  and architectural changes for review. A full implementation diff is not required unless
-  requested.
-
-- Changes to AGENTS.md itself require a full proposed diff and explicit approval before committing.
-
-- ChatGPT web agents should use the GitHub integration to publish commits and branch updates
-  instead of `git push`, as they lack agent-assigned SSH authorization keys.
-
-
-## Architectural integrity and maintainability
-
-- Prefer discovering and using authoritative relationships within
-  the game engine over recreating those relationships ourselves.
-
-- Avoid manually maintained registries, hardcoded hash collections,
-  per-weapon exceptions, and similar patterns that duplicate
-  information already represented by the game.
-  NativeWeapon.reds and its native appearance hash collection
-  serve as a concrete example of this anti-pattern.
-
-- When an implementation appears to require such a pattern,
-  stop before proceeding and reassess the approach:
-  - What relationship, identifier, or resolution mechanism
-    are we missing?
-  - Can we discover it through existing game data, runtime
-    objects, resource relationships, or engine APIs?
-  - Is the feature worth its architectural and maintenance cost?
-
-- Discuss these trade-offs with the project owner before
-  introducing a workaround that compromises code integrity.
-  Deferring or abandoning a feature is preferable to introducing
-  disproportionately large technical debt.
-
-- Temporary diagnostic mappings and evidence collections are
-  acceptable during investigation, but must not silently become
-  production dependencies. They should be explicitly marked with
-  `[Temporary]` annotation.
-
-- Do not confuse an approach that works in current testing
-  with an approach that is architecturally sound.
-
-
-## Pre-Release API Evolution & Commits
-
-- **Development Cycle:** Until the mod is published on Nexus Mods, or when development is performed
-  on a feature/development branch, public headers and CET exposed interfaces, and packs definitions
-  are allowed to change, without previous-version compatibility considerations. Between release
-  versions migration strategy and API documentation will be performed as a separate development-end task.
-
-- **Atomic Updates:** Do not write legacy adapters, deprecated wrappers, or compatibility shims
-  during development.
-
-
-## Naming & Code Clarity
-
-- **Descriptive Names Over Abbreviation:** Use full, unambiguous names for classes, methods,
-  variables and files (e.g., `ResolveAppIcon`, `WeaponFinishBlueprint`, `MainThreadGate` for
-  functions, classes (`appVersion`, `weaponTypeID`, `nativeAppearance` for parameters and
-  variables). The variables and functions may be shortened (`size` instead of
-  `muzzleGreenMeshBoneSize`, if the nearby code context or wrapping class explains it and they are
-  unambiguous).
-  Do not carry over shortened Lua names (p, V, E) unless mandated by a matching REDengine RTTI symbols.
-
-- **Header-First Design:** Define and review `.hpp` interfaces and data ownership before
-  implementing `.cpp` files. Annotate thread expectations (`[MainThread]`, `[WorkerThread]`,
-  `[ThreadSafe]`) on boundary methods.
-
-
-## Design Philosophy & Naming
-
-- **Avoid `-er` / Junk-Drawer Names (Illustrative, Not Exhaustive):** Avoid agentive `-er`
-  or catch-all suffixes on classes, structs, and modules (such as `*Manager`, `*Handler`,
-  `*Processor`, `*Parser`, `*Helper`, `*Util`, `*Factory`, `*Builder`, or `*Service`).
-  If something is an action, make it a plain function rather than a wrapper object
-  (e.g., `parse_pack(data)` instead of `PackParser.new():parse(data)`).
-
-- **Name Things After Domain Data, Not Roles:** Modules and data structures should represent
-  concrete domain entities (`Resource`, `WeaponAppearance`, `PartAppearance`,
-  `wolvenkit.Resource`), operated on by pure or explicit functions.
-
-- **Action & Object Semantics in Function Names:** Name free functions after the operation they
-  perform in their module context (`apply_mask_to_mesh()`, `check_masks_compatible()`). Only
-  attach methods directly to a type when the operation expresses intrinsic object semantics
-  (`Appearance.compare(const Appearance &other)`).
-
-- **Rule of Three (Generalizations vs. Shared Contracts):** Do not introduce new speculative
-  abstractions, wrapper layers, or generic frameworks until there are at least 3 concrete,
-  duplicated use cases. Extracting a shared module for 2 consumers is permitted when it owns
-  a single existing schema, format, or CLI contract rather than inventing a new abstraction.
-
-
-## Module Structure, Namespaces & Layering
-
-- **Directory-Driven Context & Layering:** Use directory hierarchies to enforce strict layering
-  and limit symbol visibility. Dependencies must flow strictly one way, never circularly.
-
-- **Short Names via Context:** Keep type and function names short and clean by relying on their
-  folder/namespace path for context (e.g., `wolvenkit.Resource` or `pack/schema.py`, rather
-  than `WolvenkitResource` or `PackSchema`).
-
-- **Namespace Usage (with Redscript Constraints):**
-
-  - Use namespaces/modules (`module` in Redscript, `mod` in Rust, folder-based modules in Lua)
-    to isolate internal domain logic and keep the global scope clean.
-
-  - **Redscript Exception:** Keep `@wrapMethod`, `@replaceMethod`, `@addMethod`, and subclasses
-    of native game classes (`ScriptableSystem`, `inkGameController`, etc.) in the appropriate
-    global/game scope so `redscript-cli` resolves native hooks properly; place pure helper
-    functions, structs, and custom logic inside dedicated `module` namespaces.
-
-- **Flat Over Deep:** Group files by domain/layer folder rather than by technical role.
-
-
-## Unit testing Policy
-
-- **What to Test:** Unit test pure C++ domain logic (finish mixing rules, blueprint recomposition,
-  pack parsing, icon key construction) and mockable boundary interfaces. Do not write unit tests
-  that require a running game, or mock deep RED4ext internals. Never unit test packaging or
-  and especially never unit test distribution and build scripts. If a script needs unit testing
-  it is indication of over engineered complexity, it may require establishing a small lib, or
-  reassessment of responsibility and splitting.
-
-- **When to Test:** Only write or lock in unit tests on **established boundaries** and **explicitly
-  human-confirmed** parts of the codebase. Do not generate tests for exploratory or unconfirmed
-  code, as premature tests restrict iteration.
-
-
-## Formatting & Vertical Spacing
-
-- Leave one blank line before and after control-flow blocks (`if`, `for`, `while`) and function definitions.
-
-- Group related variable declarations together; separate logical steps inside a function with a single blank line.
-
-
-## Comments & Documentation
-
-- Add docstrings/doc-comments to all public functions and classes explaining parameters, return values, and side effects.
-
-- Write inline comments explaining *why* non-obvious logic exists, not *what* the code literally does.
-
-
-## Build & Tooling Preferences
-
-- **Linux-First Cross-Compilation:** Development and local builds target Linux using standard CMake,
-  Make, and Bash/POSIX tooling, cross-compiling Windows `.dll` targets using a toolchain compatible
-  with the Microsoft C++ ABI (e.g., `clang-cl` / `xwin`, rather than MinGW-w64) for `RED4ext.SDK`
-  compatibility.
-
-- **Pull-Request-Only CI:** Local builds are verified directly in the development environment. CI
-  pipelines run exclusively on pull requests to verify environment independence and release
-  readiness without triggering build spam on routine commits.
-
-- **Tooling prioritization:** Prefer in order CMake, Make, and concise Bash scripts for building,
-  packaging and developer tasks. Only introduce Python scripts when they directly reduce complexity
-  over shell/CMake alternatives.
-
-
-## Validation Commands
-
-- **Validation Tooling Targets:** Building tooling should include formatting (checking), linting and
-  static-analysis targets. These targets should be used before pushing to establish
-  staging-readiness, issues should be fixed, and warnings should only be ignored when authorized.
-
-- **Preferred Tooling:**
-  - Python: ruff
-  - Lua: stylua, lua-language-server
-  - Redscript: `redscript_cli` (configured via environment file, or built locally in git-ignored
-    directory). ChatGPT web agents can use TRIGGERcmd on `skinshaker-c77-ai`:
-    `skinshaker-lint-reds` validates the current checkout; `skinshaker-reds` pulls and validates.
-  - C++: clang-tidy, clang-format
+- Prefer Linux-first local cross-compilation with Meson, Ninja, clang-cl,
+  lld-link, and xwin for the Windows x86-64 Microsoft C++ ABI.
+- Retain upstream build files and dependency metadata as reference during build
+  adaptation. Reuse SkinShaker's generic tooling and existing SDK cache where
+  appropriate, not its project-specific dependencies or build structure.
+- Retain CET's required dependencies and pinned versions from the selected baseline.
+  Add new dependencies only when justified. If Meson needs a separate dependency
+  directory, prefer `external/` without moving upstream `vendor/`.
+- Use concise Bash scripts for procedural tasks. Introduce Python only when it
+  materially reduces complexity.
+- Verify builds locally. CI, if introduced, runs on pull requests rather than
+  routine commits.
+- Format, lint, and analyze CETTerm changes using relevant tools (clang-format,
+  clang-tidy, StyLua, lua-language-server, redscript-cli). Avoid broad formatting
+  or unrelated lint fixes to upstream sources.
+- Preserve the upstream CET version and baseline identity. Agree on a CETTerm
+  revision suffix and version generation before changing release metadata.
