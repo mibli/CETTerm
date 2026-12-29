@@ -9,6 +9,7 @@ local pending
 local status = "Ready"
 local output = ""
 local outputLines = 0
+local scrollToBottom = false
 local maxLines = 10000
 local maxInputRows = 10
 
@@ -44,6 +45,7 @@ local function appendOutput(text)
     outputLines = outputLines + breaks + (text:sub(-1) == "\n" and 0 or 1)
     local separator = output ~= "" and output:sub(-1) ~= "\n" and "\n" or ""
     output = output .. separator .. text:gsub("%z", "\\0")
+    scrollToBottom = true
 
     if outputLines > maxLines then
         local first = 1
@@ -143,6 +145,7 @@ local function drawEditor()
     if ImGui.Button("Clear output") then
         output = ""
         outputLines = 0
+        scrollToBottom = false
         status = "Ready"
     end
     ImGui.SameLine()
@@ -179,6 +182,15 @@ local function drawEditor()
         ImGuiInputTextFlags.ReadOnly
     )
     ImGui.PopStyleColor()
+    if scrollToBottom then
+        -- InputTextMultiline owns a child with the same ID. Re-enter it to
+        -- target the new content end without scrolling the editor window.
+        if ImGui.BeginChild("##output") then
+            ImGui.SetScrollHereY(1)
+            scrollToBottom = false
+        end
+        ImGui.EndChild()
+    end
 
     if recallFocus then
         ImGui.SetKeyboardFocusHere()

@@ -29,7 +29,8 @@ ImGui can reject oversized pastes, so review the draft before running it.
 
 The next onUpdate executes the submitted snapshot in the mod sandbox.
 The upper pane retains the latest 10,000 lines of printed text, return values
-and errors. Select a range and press Ctrl+C or use **Copy output** for all
+and errors. New output and restored scrollback scroll to the bottom once.
+You can scroll back freely until more output arrives. Select a range and press Ctrl+C or use **Copy output** for all
 retained lines. **Clear output** keeps the draft intact. Closing the overlay
 retains both panes. Reloading mods restores output and discards the draft.
 A fresh game launch starts with empty output.
