@@ -37,6 +37,9 @@ local persistent = pcall(loadHistory)
 
 local function record(source)
     position, draft = nil, nil
+    if entries[#entries] == source then
+        return persistent
+    end
     entries[#entries + 1] = source
     if #entries > limit then
         table.remove(entries, 1)

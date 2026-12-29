@@ -47,7 +47,9 @@ With the input focused, Ctrl+Up recalls older submissions and Ctrl+Down moves
 forward. Moving past the newest entry restores the unfinished draft. Recall
 only fills the editor. Press Enter to run a recalled command.
 
-CETTerm keeps the latest 1,000 submissions, including errors and duplicates,
+Consecutive identical submissions execute every time but share one history
+entry. Whitespace and line breaks count. Repeating a command after another
+command adds a new entry. CETTerm keeps the latest 1,000 entries, including errors,
 as plain text in the mod's own `db.sqlite3` (`cetterm_history` table).
 Avoid entering secrets. The archive never includes the database. CET opens
 and closes it, and CETTerm leaves the original console history untouched.
@@ -91,6 +93,7 @@ meson compile -C build/host check
 meson compile -C build/host lint
 meson compile -C build/host format
 lua tests/execution.lua
+lua tests/history.lua
 ```
 
 The first three targets require StyLua or lua-language-server. Formatting targets
