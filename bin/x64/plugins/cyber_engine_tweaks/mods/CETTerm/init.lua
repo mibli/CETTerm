@@ -1,4 +1,8 @@
 local execution = require("execution")
+local history = require("history")
+local historySaved = true
+local recallFocus = false
+local inputId = "##source"
 local visible = false
 local source = ""
 local pending
@@ -17,8 +21,9 @@ if help == nil then
     function help()
         print([[CETTerm
 Enter                 Run and clear the whole draft
-Shift/Ctrl/Alt+Enter  Insert a newline
+Shift/Ctrl+Enter      Insert a newline
 Tab                   Insert a tab
+Ctrl+Up / Ctrl+Down   Older / newer command, then restore draft
 Ctrl+A                Select all in the focused pane
 Ctrl+C                Copy selection
 Ctrl+X / Ctrl+V       Cut / paste in the input
@@ -50,6 +55,48 @@ local function appendOutput(text)
     end
 end
 
+-- CET 1.39.2 and 1.40.0 first load mods before exposing Game. Reloads
+-- recreate the sandbox after Game is available. Check here, before onInit.
+local database = db
+local function takeScrollback()
+    assert(
+        database:exec(
+            "CREATE TABLE IF NOT EXISTS cetterm_scrollback (id INTEGER PRIMARY KEY, content TEXT NOT NULL)"
+        ) == sqlite3.OK
+    )
+    local text
+    if Game ~= nil then
+        for row in database:nrows("SELECT content FROM cetterm_scrollback WHERE id = 1") do
+            text = row.content
+        end
+    end
+    assert(database:exec("DELETE FROM cetterm_scrollback") == sqlite3.OK)
+    if text then
+        appendOutput(text)
+    end
+end
+
+local function saveScrollback()
+    if output == "" then
+        return
+    end
+    local statement =
+        assert(database:prepare("INSERT OR REPLACE INTO cetterm_scrollback VALUES (1, ?)"))
+    local saved = statement:bind(1, output) == sqlite3.OK and statement:step() == sqlite3.DONE
+    statement:finalize()
+    assert(saved)
+end
+
+if pcall(takeScrollback) then
+    registerForEvent("onShutdown", function()
+        if not pcall(saveScrollback) then
+            print("[CETTerm] Could not save scrollback for reload.")
+        end
+    end)
+else
+    print("[CETTerm] Scrollback will not survive reload.")
+end
+
 local function inputFlags()
     -- ImGui 1.91 treats focus requests as tab navigation, which AllowTabInput
     -- rejects. Omit that flag only on the draw that receives focus.
@@ -59,17 +106,12 @@ local function inputFlags()
     end
 
     -- ImGui switches between Enter and Ctrl+Enter for newlines. Use plain
-    -- newline mode for Shift/Alt unless Ctrl is also down.
+    -- newline mode for Shift unless Ctrl is also down.
     local down = ImGui.IsKeyDown
     if down(ImGuiKey.LeftCtrl) or down(ImGuiKey.RightCtrl) then
         return flags + ImGuiInputTextFlags.CtrlEnterForNewLine
     end
-    if
-        down(ImGuiKey.LeftShift)
-        or down(ImGuiKey.RightShift)
-        or down(ImGuiKey.LeftAlt)
-        or down(ImGuiKey.RightAlt)
-    then
+    if down(ImGuiKey.LeftShift) or down(ImGuiKey.RightShift) then
         return flags
     end
     return flags + ImGuiInputTextFlags.CtrlEnterForNewLine
@@ -91,6 +133,7 @@ registerForEvent("onUpdate", function()
 
     local command = pending
     pending = nil
+    historySaved = history.record(command)
     local result = execution.execute(command)
     status = ({ [0] = "Success", "Compile error", "Runtime error" })[result.status]
     appendOutput(result.output .. result.values .. result.error)
@@ -107,7 +150,9 @@ local function drawEditor()
         ImGui.SetClipboardText(output)
     end
     ImGui.SameLine()
-    ImGui.TextUnformatted(pending and "Queued" or status)
+    ImGui.TextUnformatted(
+        (pending and "Queued" or status) .. (historySaved and "" or " (history not saved)")
+    )
 
     local _, height = ImGui.GetContentRegionAvail()
     local frame = ImGui.GetFrameHeight()
@@ -135,14 +180,22 @@ local function drawEditor()
     )
     ImGui.PopStyleColor()
 
+    if recallFocus then
+        ImGui.SetKeyboardFocusHere()
+    end
     local submitted
     source, submitted =
-        ImGui.InputTextMultiline("##source", source, capacity, -1, inputHeight, inputFlags())
+        ImGui.InputTextMultiline(inputId, source, capacity, -1, inputHeight, inputFlags())
 
-    refocus = submitted
+    -- Leave Alt+Enter to the game without executing the draft or taking focus back.
+    if submitted and (ImGui.IsKeyDown(ImGuiKey.LeftAlt) or ImGui.IsKeyDown(ImGuiKey.RightAlt)) then
+        submitted = false
+    end
+    refocus = submitted or recallFocus
+    recallFocus = false
+    local pressed = ImGui.IsKeyPressed
     if submitted then
         ImGui.SetKeyboardFocusHere(-1)
-        local pressed = ImGui.IsKeyPressed
         if
             not pending
             and (pressed(ImGuiKey.Enter, false) or pressed(ImGuiKey.KeypadEnter, false))
@@ -150,6 +203,19 @@ local function drawEditor()
         then
             pending = source
             source = ""
+        end
+    elseif
+        ImGui.IsItemActive()
+        and (ImGui.IsKeyDown(ImGuiKey.LeftCtrl) or ImGui.IsKeyDown(ImGuiKey.RightCtrl))
+    then
+        local delta = pressed(ImGuiKey.UpArrow, false) and -1
+            or pressed(ImGuiKey.DownArrow, false) and 1
+        local recalled = delta and history.recall(delta, source)
+        if recalled then
+            source = recalled
+            -- An active ImGui field ignores replacement text until its ID changes.
+            inputId = inputId == "##source" and "##recall" or "##source"
+            recallFocus = true
         end
     end
 end

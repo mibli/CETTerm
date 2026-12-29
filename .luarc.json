@@ -24,6 +24,8 @@
     "ImGuiCond",
     "ImGuiCol",
     "ImGuiKey",
+    "db",
+    "sqlite3",
     "ImGuiInputTextFlags",
     "ImGui"
   ]

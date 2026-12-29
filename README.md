@@ -22,7 +22,7 @@ Disable previous CETTerm probes in Amethyst before installing
 Open the CET overlay. The input grows from one to ten visible rows as you
 type or paste. Longer drafts scroll within the field. Small windows reserve
 space for output. Enter queues the whole draft, clears it and returns focus to
-the input. Shift+Enter, Ctrl+Enter and Alt+Enter insert newlines. Tab inserts
+the input. Shift+Enter and Ctrl+Enter insert newlines. Tab inserts
 a tab. Use Ctrl+A followed by Backspace to clear the draft. Type `help()`
 in CETTerm to see the bindings. The input holds at most 65,535 bytes.
 ImGui can reject oversized pastes, so review the draft before running it.
@@ -31,7 +31,27 @@ The next onUpdate executes the submitted snapshot in the mod sandbox.
 The upper pane retains the latest 10,000 lines of printed text, return values
 and errors. Select a range and press Ctrl+C or use **Copy output** for all
 retained lines. **Clear output** keeps the draft intact. Closing the overlay
-retains both panes. Reloading mods discards both.
+retains both panes. Reloading mods restores output and discards the draft.
+A fresh game launch starts with empty output.
+
+CET uses the same shutdown event for reload and exit. CETTerm saves one
+plain-text snapshot in its mod database at shutdown. It can remain on disk
+until the next load. CET 1.39.2 and 1.40.0 expose `Game` at mod load only
+on reload, so CETTerm restores the snapshot only then and deletes the row
+on either load path. Clear output before exiting to skip saving it.
+
+### Command history
+
+With the input focused, Ctrl+Up recalls older submissions and Ctrl+Down moves
+forward. Moving past the newest entry restores the unfinished draft. Recall
+only fills the editor. Press Enter to run a recalled command.
+
+CETTerm keeps the latest 1,000 submissions, including errors and duplicates,
+as plain text in the mod's own `db.sqlite3` (`cetterm_history` table).
+Avoid entering secrets. The archive never includes the database. CET opens
+and closes it, and CETTerm leaves the original console history untouched.
+If storage fails, recall continues in memory and the status reports that
+history was not saved. Unfinished drafts do not survive reloads.
 
 ## Probe builds
 

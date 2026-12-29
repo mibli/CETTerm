@@ -27,11 +27,12 @@ if build_plugin or build_tests
 endif
 
 custom_target('editor',
-  input: files(mod_dir / 'init.lua', mod_dir / 'execution.lua'),
+  input: files(mod_dir / 'init.lua', mod_dir / 'execution.lua', mod_dir / 'history.lua'),
   output: 'CETTerm-editor.zip',
   command: [bash, archive_script, '-t', '@OUTPUT@',
     '-a', '@INPUT0@:' + (mod_dir / 'init.lua') + '+0644',
-    '-a', '@INPUT1@:' + (mod_dir / 'execution.lua') + '+0644'],
+    '-a', '@INPUT1@:' + (mod_dir / 'execution.lua') + '+0644',
+    '-a', '@INPUT2@:' + (mod_dir / 'history.lua') + '+0644'],
   depend_files: archive_script,
   build_by_default: false)
 
