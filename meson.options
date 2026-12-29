@@ -1,4 +1,0 @@
-option('build_plugin', type: 'feature', value: 'auto',
-  description: 'Build the Windows RED4ext plugin (auto on Windows targets)')
-option('build_tests', type: 'boolean', value: false,
-  description: 'Build portable exchange tests in a native host build')

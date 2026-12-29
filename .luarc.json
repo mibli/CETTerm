@@ -1,26 +1,9 @@
 {
   "runtime.version": "LuaJIT",
-  "runtime.path": [
-    "?.lua",
-    "?/init.lua",
-    "external/DumbLuaParser/?.lua"
-  ],
-  "workspace.library": [
-    "external/DumbLuaParser"
-  ],
+  "runtime.path": ["?.lua"],
   "diagnostics.globals": [
     "registerForEvent",
-    "GetVersion",
     "Game",
-    "TweakDB",
-    "GameOptions",
-    "GetMod",
-    "NewObject",
-    "GetSingleton",
-    "Override",
-    "Observe",
-    "ObserveBefore",
-    "ObserveAfter",
     "ImGuiCond",
     "ImGuiFocusedFlags",
     "ImGuiCol",

@@ -1,7 +1,6 @@
-/build/
 /dist/
 /.tools/
-*.zip
-/external/red4ext-sdk/
-/external/packagecache/
-/external/.wraplock
+/tags
+/bin/x64/plugins/cyber_engine_tweaks/mods/CETTerm/config.json
+/bin/x64/plugins/cyber_engine_tweaks/mods/CETTerm/db.sqlite3*
+/bin/x64/plugins/cyber_engine_tweaks/mods/CETTerm/*.log*
