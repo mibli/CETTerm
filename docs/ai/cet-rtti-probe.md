@@ -14,8 +14,9 @@
   RTTI callbacks after the exchange lock is released. RED4ext logger calls
   are temporary synchronous diagnostics, not the result transport. This does
   not yet prove the actual terminal worker/UI lifecycle.
-- The CET mod starts the session in its first onUpdate, takes at most one
-  command per update, completes it synchronously, and ends onShutdown.
+- The CET mod starts the session in its first onUpdate and returns. Each later
+  update polls once and completes at most one command synchronously.
+  onShutdown ends the session.
   Failed bridge calls stop polling until the next mod load.
 
 ## RTTI contract
@@ -49,10 +50,20 @@ history handling is added.
 - Host Lua test passed via texlua (Lua 5.3 with a loadstring compatibility
   alias), including success, compile and runtime errors, nil returns,
   preservation of globals, print restoration and a fake RTTI value boundary.
-  The actual CET LuaJIT sandbox and RED4ext ABI remain to be tested.
-- Windows cross-build attempted but unavailable in this execution environment:
-  meson, ninja, clang-cl, lld-link, llvm-lib and xwin cache are absent.
-  No native DLL or native package has been generated here.
-- In-game test pending: actual Bool/Int32/String out parameter marshalling,
-  complete return, session retirement and game shutdown. See README for the
-  expected diagnostic messages.
+- Linux cross-build with Meson, clang-cl, lld-link and xwin produced a
+  Windows x86-64 DLL exporting Main, Query and Supports.
+
+### In-game diagnostic run, 2026-12-29
+
+On game 2.51 (3.0.88.65183), RED4ext 1.32.0 and CET 1.39.2, the automatic
+diagnostic registered all four globals. The first update opened a session.
+The next retrieved the fixed multiline command through Bool, out Int32 and
+out String. The native comparison passed for request 1 and again for request
+2 after CET mod reload, including the tab, newlines, indentation, trailing nil
+and empty error. The log shows EndSession entry before the second BeginSession
+and again at game exit. It does not record completion of shutdown.
+
+The diagnostic polled once more for an empty queue, then idled unless stepped.
+Continuous polling in this build still needs in-game verification. The earlier
+startup exit remains unexplained. Separating session creation and polling
+worked in the diagnostic run, but does not establish the cause.

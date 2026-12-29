@@ -56,7 +56,7 @@ only the standard library, and the Lua test uses no game objects.
 1. Extract the Windows RTTI probe ZIP into the Cyberpunk installation directory,
    with CET and RED4ext already installed. Restart the game.
 2. Open the original CET console. The prior compatibility and parser probes still
-   run; the first CET update opens a native session and retrieves one fixed
+   run. The first CET update opens a native session. The next retrieves one fixed
    multiline command:
 
    ```lua
