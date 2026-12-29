@@ -7,26 +7,33 @@
 - Document only what is needed: boundary contracts, non-obvious engine behavior,
   build instructions, and decisions that affect upstream adoption.
 
-## Upstream CET & Architectural Boundaries
+## CET Integration & Architectural Boundaries
 
-- CETTerm extends Cyber Engine Tweaks (CET). Preserve the upstream source layout,
-  naming, formatting, build inputs, and dependency revisions wherever practical.
-- Establish an unmodified, identifiable CET baseline before applying CETTerm
-  changes. Keep upstream imports, build adaptation, refactoring, and feature
-  changes in distinct commits. Preserve upstream license and attribution files.
-- Keep upstream-facing changes small and easy to adopt when CET is updated.
-  Do not reformat, rename, or restructure unrelated upstream code.
-- Reuse CET's existing console command execution, Lua VM, scripting lifecycle,
-  output, logging, and history. Do not duplicate these facilities.
+- CETTerm extends an installed, unmodified Cyber Engine Tweaks (CET); it is not
+  a fork or a replacement for CET. Pin upstream references under `external/`
+  when needed. Do not import CET wholesale into CETTerm's source tree.
+- Prefer supported CET mod interfaces and reuse its Lua VM, exposed game APIs,
+  and scripting lifecycle. Verify command/API compatibility with the original
+  console; do not unnecessarily restrict the supported CET API surface.
+- CETTerm owns its command evaluation context, multiline editor, results,
+  output, and history. It need not execute in sandbox 0 or reproduce CET's
+  private state. Do not synchronize Lua globals between sandboxes.
+- Optional output forwarding may use CET's existing logger. Do not consume CET
+  log files as a command result transport or attempt to correlate their entries.
+- History is owned by CETTerm. Optionally import CET's persisted history at
+  startup and export compatible commands after CET releases ownership. Never
+  edit its persistent state while CET is running. Preserve original multiline
+  input; use Lua-aware serialization for single-line export and skip commands
+  that cannot be safely converted. Do not optimize or rename user code.
 - Keep native transport independent of CET, Lua, and REDengine internals.
-  Integrate it through a narrow console-facing boundary; keep the existing
-  in-game console functional.
-- Prefer composition or extraction of an existing shared operation when that
-  minimizes changes. Do not introduce an inheritance hierarchy or a public
-  abstraction solely for hypothetical future transports.
+  Exchange owned requests and results through a narrow integration boundary.
+  The original CET console must remain functional independently.
+- Prefer composition and concrete shared operations. Do not introduce an
+  inheritance hierarchy or abstraction solely for hypothetical future consumers.
 - Use root `src/` for C++ and root `bin/` and `r6/` for game-relative runtime
-  files when needed. Preserve upstream directories such as `vendor/` and
-  `scripts/`; introduce other directories only when they serve a concrete need.
+  files when needed. Keep external source and dependencies under `external/`.
+- Preserve copyright notices and applicable licenses for adopted code. Record
+  its origin and pinned revision; include required notices in distributions.
 
 ## State, Concurrency & Lifecycle
 
@@ -38,9 +45,8 @@
   Invalidate pending work on reset or shutdown before destroying resources.
 - Exchange owned values across thread boundaries; do not transfer borrowed Lua
   values or engine object pointers.
-- Retain upstream engine-integration mechanisms as part of the baseline. Do not
-  add raw offsets, signature scanning, undocumented layouts, or new low-level
-  hooks for CETTerm without prior architectural review.
+- Do not use raw offsets, signature scanning, undocumented layouts, or private
+  CET hooks without prior architectural review.
 - Keep command execution local by default; review transport access and trust
   boundaries before exposing any command endpoint.
 
@@ -61,8 +67,8 @@
 
 ## Naming, Code Clarity & Documentation
 
-- Follow upstream CET's CODE_GUIDELINES.md, header conventions, and formatting
-  when adapting or extending CET code. Do not impose SkinShaker conventions on it.
+- Preserve upstream conventions in any adopted CET code. Keep new CETTerm
+  source consistent, descriptive, and independently maintainable.
 - Prefer descriptive names, concrete domain concepts, and plain functions where
   an object has no meaningful state. Avoid catch-all modules and junk-drawer names.
 - Keep dependencies one-way; group files by domain or integration boundary
@@ -84,12 +90,11 @@
 
 - Prefer Linux-first local cross-compilation with Meson, Ninja, clang-cl,
   lld-link, and xwin for the Windows x86-64 Microsoft C++ ABI.
-- Retain upstream build files and dependency metadata as reference during build
-  adaptation. Reuse SkinShaker's generic tooling and existing SDK cache where
-  appropriate, not its project-specific dependencies or build structure.
-- Retain CET's required dependencies and pinned versions from the selected baseline.
-  Add new dependencies only when justified. If Meson needs a separate dependency
-  directory, prefer `external/` without moving upstream `vendor/`.
+- Reuse SkinShaker's generic tooling and existing xwin cache where appropriate,
+  not its project-specific dependencies or build structure.
+- Add dependencies only when justified and pin them. Use `external/` for third-party
+  source; package only what CETTerm requires. CET is an installation prerequisite,
+  not a bundled build target.
 - Use concise Bash scripts for procedural tasks. Introduce Python only when it
   materially reduces complexity.
 - Verify builds locally. CI, if introduced, runs on pull requests rather than
@@ -97,5 +102,5 @@
 - Format, lint, and analyze CETTerm changes using relevant tools (clang-format,
   clang-tidy, StyLua, lua-language-server, redscript-cli). Avoid broad formatting
   or unrelated lint fixes to upstream sources.
-- Preserve the upstream CET version and baseline identity. Agree on a CETTerm
-  revision suffix and version generation before changing release metadata.
+- Record the targeted CET version for compatibility. Agree on a CETTerm revision
+  suffix and version generation before changing release metadata.
