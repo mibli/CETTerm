@@ -27,6 +27,8 @@
     "ImGuiKey",
     "db",
     "sqlite3",
+    "json",
+    "spdlog",
     "ImGuiInputTextFlags",
     "ImGui"
   ]

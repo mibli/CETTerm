@@ -1,4 +1,5 @@
 -- Exercise in-memory recall without CET or a database.
+package.loaded.config = { historyCommands = 3 }
 local history = dofile("bin/x64/plugins/cyber_engine_tweaks/mods/CETTerm/history.lua")
 local command = "local n = 1\nreturn n"
 local indented = "local n = 1\n    return n"
@@ -21,6 +22,8 @@ assert(history.recall(-1, indented) == command)
 assert(history.recall(-1, command) == nil)
 local literal = 'print("[100%]")'
 history.record(literal)
+assert(history.search("") == 3)
+assert(history.search(command, 2) == nil)
 local newest, text = history.search("")
 assert(text == literal)
 assert(history.search("[100%]") == newest)

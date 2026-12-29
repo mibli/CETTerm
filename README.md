@@ -28,7 +28,7 @@ in CETTerm to see the bindings. The input holds at most 65,535 bytes.
 ImGui can reject oversized pastes, so review the draft before running it.
 
 The next onUpdate executes the submitted snapshot in the mod sandbox.
-The upper pane retains the latest 10,000 lines of printed text, return values
+By default, the upper pane retains the latest 10,000 lines of printed text, return values
 and errors. New output and restored scrollback scroll to the bottom once.
 You can scroll back freely until more output arrives. Select a range and press Ctrl+C or use **Copy output** for all
 retained lines. **Clear output** keeps the draft intact. Closing the overlay
@@ -40,6 +40,32 @@ plain-text snapshot in its mod database at shutdown. It can remain on disk
 until the next load. CET 1.39.2 and 1.40.0 expose `Game` at mod load only
 on reload, so CETTerm restores the snapshot only then and deletes the row
 on either load path. Clear output before exiting to skip saving it.
+
+### Configuration and logging
+
+CETTerm creates `config.json` in `bin/x64/plugins/cyber_engine_tweaks/mods/CETTerm/`
+on first load. Edit it and use **Reload All Mods** in CET. The ZIP omits
+this file so it cannot overwrite an existing configuration.
+
+```json
+{
+    "scrollbackLines": 10000,
+    "historyCommands": 1000,
+    "logCommands": true
+}
+```
+
+Both limits are positive integers. Reducing a limit discards older entries
+on load. Missing keys use defaults. An invalid setting leaves the file and
+saved history untouched. New commands stay in memory and command logging
+stops until you fix the file and reload.
+
+CET's mod logger writes every submitted command and its output, return
+values or error to `CETTerm.log` beside the configuration. This includes
+repeated commands and text beyond the scrollback limit. Set `logCommands`
+to `false` to stop future command logging. This does not disable SQLite
+history, remove existing logs or suppress diagnostics. CETTerm does not
+synchronize commands or results with CET's console.
 
 ### Command history
 
@@ -54,7 +80,7 @@ loads the match for editing without running it. Escape returns to the draft.
 
 Consecutive identical submissions execute every time but share one history
 entry. Whitespace and line breaks count. Repeating a command after another
-command adds a new entry. CETTerm keeps the latest 1,000 entries, including errors,
+command adds a new entry. By default CETTerm keeps the latest 1,000 entries, including errors,
 as plain text in the mod's own `db.sqlite3` (`cetterm_history` table).
 Avoid entering secrets. The archive never includes the database. CET opens
 and closes it, and CETTerm leaves the original console history untouched.

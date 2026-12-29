@@ -1,6 +1,7 @@
 -- CET owns the sandbox database and closes it on reload.
 local database = db
-local limit = 1000
+local config = require("config")
+local limit = config.historyCommands
 local entries = {}
 local position
 local draft
@@ -11,13 +12,16 @@ local function loadHistory()
             id INTEGER PRIMARY KEY, source TEXT NOT NULL
         )
     ]]) == sqlite3.OK)
-    for row in
-        database:nrows([[
-        SELECT source FROM (
-            SELECT id, source FROM cetterm_history ORDER BY id DESC LIMIT ]] .. limit .. [[
-        ) ORDER BY id
-    ]])
-    do
+    local newest = "SELECT id, source FROM cetterm_history ORDER BY id DESC LIMIT " .. limit
+    if not config.invalid then
+        -- Apply a reduced limit even if the next submission is a duplicate.
+        local prune = "DELETE FROM cetterm_history WHERE id < (SELECT min(id) FROM ("
+            .. newest
+            .. "))"
+        assert(database:exec(prune) == sqlite3.OK)
+    end
+    local query = "SELECT source FROM (" .. newest .. ") ORDER BY id"
+    for row in database:nrows(query) do
         entries[#entries + 1] = row.source
     end
 end
@@ -33,7 +37,7 @@ local function save(source)
     )
 end
 
-local persistent = pcall(loadHistory)
+local persistent = pcall(loadHistory) and not config.invalid
 
 local function record(source)
     position, draft = nil, nil

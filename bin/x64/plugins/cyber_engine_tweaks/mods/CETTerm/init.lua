@@ -11,7 +11,8 @@ local status = "Ready"
 local output = ""
 local outputLines = 0
 local scrollToBottom = false
-local maxLines = 10000
+local config = require("config")
+local maxLines = config.scrollbackLines
 local maxInputRows = 10
 
 -- CET resizes a byte buffer on each draw. Reserve one byte for the terminator.
@@ -35,6 +36,9 @@ Ctrl+A, Backspace     Clear input
 Ctrl+Z / Ctrl+Y       Undo / redo]])
         print("Input limit: " .. (capacity - 1) .. " bytes. Oversized pastes may be rejected.")
         print("Scrollback: " .. maxLines .. " lines. Clear output keeps your draft.")
+        print(
+            "History: " .. config.historyCommands .. " commands. Edit config.json and reload mods."
+        )
     end
 end
 
@@ -95,11 +99,11 @@ end
 if pcall(takeScrollback) then
     registerForEvent("onShutdown", function()
         if not pcall(saveScrollback) then
-            print("[CETTerm] Could not save scrollback for reload.")
+            spdlog.warning("Could not save scrollback for reload.")
         end
     end)
 else
-    print("[CETTerm] Scrollback will not survive reload.")
+    spdlog.warning("Scrollback will not survive reload.")
 end
 
 local function inputFlags()
@@ -142,7 +146,12 @@ registerForEvent("onUpdate", function()
     historySaved = history.record(command)
     local result = execution.execute(command)
     status = ({ [0] = "Success", "Compile error", "Runtime error" })[result.status]
-    appendOutput(result.output .. result.values .. result.error)
+    local text = result.output .. result.values .. result.error
+    appendOutput(text)
+    if config.logCommands then
+        local log = result.status == 0 and spdlog.info or spdlog.error
+        log("> " .. command .. "\n" .. text)
+    end
 end)
 
 local function handleSearchKeys()
