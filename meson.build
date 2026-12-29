@@ -26,8 +26,9 @@ if build_plugin or build_tests
   exchange_sources = files('src/console/Exchange.cpp')
 endif
 
-probe_sources = files(mod_dir / 'init.lua', mod_dir / 'execution.lua', mod_dir / 'bridge.lua',
-  'external/DumbLuaParser/dumbParser.lua', 'external/DumbLuaParser/LICENSE.txt')
+parser = subproject('DumbLuaParser')
+probe_sources = files(mod_dir / 'init.lua', mod_dir / 'execution.lua', mod_dir / 'bridge.lua')
+probe_sources += parser.get_variable('parser_files')
 package_args = ['-a', '@INPUT0@:' + (mod_dir / 'init.lua') + '+0644',
   '-a', '@INPUT1@:' + (mod_dir / 'execution.lua') + '+0644',
   '-a', '@INPUT2@:' + (mod_dir / 'bridge.lua') + '+0644',

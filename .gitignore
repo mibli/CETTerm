@@ -4,3 +4,4 @@
 *.zip
 /external/red4ext-sdk/
 /external/packagecache/
+/external/.wraplock
