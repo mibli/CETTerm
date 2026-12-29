@@ -146,11 +146,11 @@ registerForEvent("onUpdate", function()
     historySaved = history.record(command)
     local result = execution.execute(command)
     status = ({ [0] = "Success", "Compile error", "Runtime error" })[result.status]
-    local text = result.output .. result.values .. result.error
+    local text = "> " .. command .. "\n" .. result.output .. result.values .. result.error
     appendOutput(text)
     if config.logCommands then
         local log = result.status == 0 and spdlog.info or spdlog.error
-        log("> " .. command .. "\n" .. text)
+        log(text)
     end
 end)
 
