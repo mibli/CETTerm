@@ -1,153 +1,167 @@
--- [Temporary] CET compatibility and history serialization experiment.
--- Fixed harmless fixtures only; no external command endpoint or history writes.
+local execution = require("execution")
+local visible = false
+local source = ""
+local pending
+local status = "Ready"
+local output = ""
+local outputLines = 0
+local maxLines = 10000
+local maxInputRows = 10
 
-local prefix = "[CETTerm probe] "
+-- CET resizes a byte buffer on each draw. Reserve one byte for the terminator.
+local capacity = 65536
+local refocus = false
 
-local function report(message)
-    print(prefix .. message)
-end
-
-local function reportCapabilities()
-    local capabilities = {
-        { "Game", type(Game) },
-        { "TweakDB", type(TweakDB) },
-        { "GameOptions", type(GameOptions) },
-        { "GetMod", type(GetMod) },
-        { "NewObject", type(NewObject) },
-        { "GetSingleton", type(GetSingleton) },
-        { "Override", type(Override) },
-        { "Observe", type(Observe) },
-        { "ObserveBefore", type(ObserveBefore) },
-        { "ObserveAfter", type(ObserveAfter) },
-        { "ImGui", type(ImGui) },
-        { "print", type(print) },
-        { "loadstring", type(loadstring) },
-    }
-    local descriptions = {}
-
-    for _, capability in ipairs(capabilities) do
-        descriptions[#descriptions + 1] = capability[1] .. "=" .. capability[2]
+-- Commands share this mod's sandbox. Leave an existing help function alone.
+if help == nil then
+    function help()
+        print([[CETTerm
+Enter                 Run and clear the whole draft
+Shift/Ctrl/Alt+Enter  Insert a newline
+Tab                   Insert a tab
+Ctrl+A                Select all in the focused pane
+Ctrl+C                Copy selection
+Ctrl+X / Ctrl+V       Cut / paste in the input
+Ctrl+A, Backspace     Clear input
+Ctrl+Z / Ctrl+Y       Undo / redo]])
+        print("Input limit: " .. (capacity - 1) .. " bytes. Oversized pastes may be rejected.")
+        print("Scrollback: " .. maxLines .. " lines. Clear output keeps your draft.")
     end
-
-    local version = type(GetVersion) == "function" and tostring(GetVersion()) or "unknown"
-    report("CET=" .. version .. "; Lua=" .. _VERSION)
-    report("API: " .. table.concat(descriptions, ", "))
 end
 
-local fixtures = {
-    {
-        name = "line comment",
-        source = [=[
-local value = 40 -- ordinary comment
-return value + 2
-]=],
-        expected = 42,
-    },
-    {
-        name = "indented long string",
-        source = [=[
-local value = [==[
-first
-    second]==]
-return value
-]=],
-        expected = "first\n    second",
-    },
-    {
-        name = "escaped whitespace",
-        source = [=[
-return "first\n\tsecond"
-]=],
-        expected = "first\n\tsecond",
-    },
-}
-
-local function evaluate(source)
-    local chunk, compileError = loadstring(source)
-
-    if not chunk then
-        return false, compileError
-    end
-
-    return pcall(chunk)
-end
-
-local function probeFixture(parser, fixture)
-    local originalOK, originalResult = evaluate(fixture.source)
-
-    if not originalOK or originalResult ~= fixture.expected then
-        report(fixture.name .. ": original fixture failed: " .. tostring(originalResult))
+local function appendOutput(text)
+    if text == "" then
         return
     end
 
-    local parseOK, ast, parseError = pcall(parser.parse, fixture.source)
+    -- Count only the new lines. A trailing newline already separates results.
+    local _, breaks = text:gsub("\n", "")
+    outputLines = outputLines + breaks + (text:sub(-1) == "\n" and 0 or 1)
+    local separator = output ~= "" and output:sub(-1) ~= "\n" and "\n" or ""
+    output = output .. separator .. text:gsub("%z", "\\0")
 
-    if not parseOK or not ast then
-        report(fixture.name .. ": parser rejected input: " .. tostring(parseError or ast))
-        return
-    end
-
-    local serializeOK, compact, serializeError = pcall(parser.toLua, ast, false)
-
-    if not serializeOK or type(compact) ~= "string" then
-        report(fixture.name .. ": serialization failed: " .. tostring(serializeError or compact))
-        return
-    end
-
-    local compactOK, compactResult = evaluate(compact)
-    local equivalent = compactOK and compactResult == originalResult
-    local singleLine = not compact:find("[\r\n]")
-
-    report(
-        fixture.name
-            .. ": semantic equivalence="
-            .. tostring(equivalent)
-            .. "; single line="
-            .. tostring(singleLine)
-            .. "; "
-            .. (equivalent and singleLine and "export candidate" or "skip export")
-    )
-end
-
-local function run()
-    reportCapabilities()
-    local loaded, parser, requireError = pcall(require, "dumbParser")
-
-    if not loaded or type(parser) ~= "table" then
-        report("DumbLuaParser unavailable: " .. tostring(requireError or parser))
-        return
-    end
-
-    report("DumbLuaParser loaded")
-
-    for _, fixture in ipairs(fixtures) do
-        probeFixture(parser, fixture)
+    if outputLines > maxLines then
+        local first = 1
+        for _ = 1, outputLines - maxLines do
+            first = output:find("\n", first, true) + 1
+        end
+        output = output:sub(first)
+        outputLines = maxLines
     end
 end
 
-local bridge = require("bridge")
-
-local firstUpdate = true
-local afterOverlayClose = false
-
-registerForEvent("onInit", run)
-registerForEvent("onUpdate", function()
-    if firstUpdate then
-        report("onUpdate observed")
-        firstUpdate = false
+local function inputFlags()
+    -- ImGui 1.91 treats focus requests as tab navigation, which AllowTabInput
+    -- rejects. Omit that flag only on the draw that receives focus.
+    local flags = ImGuiInputTextFlags.EnterReturnsTrue
+    if not refocus then
+        flags = flags + ImGuiInputTextFlags.AllowTabInput
     end
 
-    bridge.update()
-
-    if afterOverlayClose then
-        report("onUpdate observed after overlay close")
-        afterOverlayClose = false
+    -- ImGui switches between Enter and Ctrl+Enter for newlines. Use plain
+    -- newline mode for Shift/Alt unless Ctrl is also down.
+    local down = ImGui.IsKeyDown
+    if down(ImGuiKey.LeftCtrl) or down(ImGuiKey.RightCtrl) then
+        return flags + ImGuiInputTextFlags.CtrlEnterForNewLine
     end
+    if
+        down(ImGuiKey.LeftShift)
+        or down(ImGuiKey.RightShift)
+        or down(ImGuiKey.LeftAlt)
+        or down(ImGuiKey.RightAlt)
+    then
+        return flags
+    end
+    return flags + ImGuiInputTextFlags.CtrlEnterForNewLine
+end
+
+registerForEvent("onOverlayOpen", function()
+    visible = true
 end)
+
 registerForEvent("onOverlayClose", function()
-    afterOverlayClose = true
+    visible = false
+    refocus = false
 end)
 
-registerForEvent("onShutdown", bridge.stop)
+registerForEvent("onUpdate", function()
+    if not pending then
+        return
+    end
 
-return { run = run }
+    local command = pending
+    pending = nil
+    local result = execution.execute(command)
+    status = ({ [0] = "Success", "Compile error", "Runtime error" })[result.status]
+    appendOutput(result.output .. result.values .. result.error)
+end)
+
+local function drawEditor()
+    if ImGui.Button("Clear output") then
+        output = ""
+        outputLines = 0
+        status = "Ready"
+    end
+    ImGui.SameLine()
+    if ImGui.Button("Copy output") and output ~= "" then
+        ImGui.SetClipboardText(output)
+    end
+    ImGui.SameLine()
+    ImGui.TextUnformatted(pending and "Queued" or status)
+
+    local _, height = ImGui.GetContentRegionAvail()
+    local frame = ImGui.GetFrameHeight()
+    local spacing = ImGui.GetFrameHeightWithSpacing() - frame
+    local panes = height - spacing
+    local rows = 1
+    for _ in source:gmatch("\n") do
+        rows = rows + 1
+        if rows == maxInputRows then
+            break
+        end
+    end
+    -- Multiline text uses font height between rows, with frame padding only once.
+    local desired = frame + (rows - 1) * ImGui.GetTextLineHeight()
+    local inputHeight = math.max(frame, math.min(desired, panes - 2 * frame))
+    -- Match CET's LogWindow background while retaining cross-line selection.
+    ImGui.PushStyleColor(ImGuiCol.FrameBg, 0, 0, 0, 0.5)
+    ImGui.InputTextMultiline(
+        "##output",
+        output,
+        #output + 1,
+        -1,
+        math.max(2 * frame, panes - inputHeight),
+        ImGuiInputTextFlags.ReadOnly
+    )
+    ImGui.PopStyleColor()
+
+    local submitted
+    source, submitted =
+        ImGui.InputTextMultiline("##source", source, capacity, -1, inputHeight, inputFlags())
+
+    refocus = submitted
+    if submitted then
+        ImGui.SetKeyboardFocusHere(-1)
+        local pressed = ImGui.IsKeyPressed
+        if
+            not pending
+            and (pressed(ImGuiKey.Enter, false) or pressed(ImGuiKey.KeypadEnter, false))
+            and source:find("%S")
+        then
+            pending = source
+            source = ""
+        end
+    end
+end
+
+registerForEvent("onDraw", function()
+    if not visible then
+        return
+    end
+
+    ImGui.SetNextWindowSize(640, 440, ImGuiCond.FirstUseEver)
+    if ImGui.Begin("CETTerm") then
+        drawEditor()
+    end
+    ImGui.End()
+end)

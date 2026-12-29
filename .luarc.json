@@ -21,6 +21,10 @@
     "Observe",
     "ObserveBefore",
     "ObserveAfter",
+    "ImGuiCond",
+    "ImGuiCol",
+    "ImGuiKey",
+    "ImGuiInputTextFlags",
     "ImGui"
   ]
 }

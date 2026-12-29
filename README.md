@@ -1,14 +1,39 @@
 # CETTerm
 
-A companion to an installed, unmodified Cyber Engine Tweaks. This
-**[Temporary] RTTI round-trip experiment** is not yet a functional terminal.
+CETTerm is a multiline Lua editor for an installed, unmodified Cyber Engine Tweaks.
+The editor uses CET alone. The older RTTI experiment builds separately.
 
 Target reference: CET v1.40.0 (`b96096cba5f31f6d941d7204c8a0fe02a5ab2660`).
 Lua integration observed on CET v1.39.2 with game 2.51 (3.0.88.65183).
 The native probe targets that game version via the pinned RED4ext SDK.
 No CET source is bundled or patched.
 
-## Local build
+## Lua editor
+
+Build with Meson 1.3+, Ninja, Bash and zip.
+
+```sh
+meson setup build/host
+meson compile -C build/host editor
+```
+
+Disable previous CETTerm probes in Amethyst before installing
+`build/host/CETTerm-editor.zip`. They share the same CET mod path.
+Open the CET overlay. The input grows from one to ten visible rows as you
+type or paste. Longer drafts scroll within the field. Small windows reserve
+space for output. Enter queues the whole draft, clears it and returns focus to
+the input. Shift+Enter, Ctrl+Enter and Alt+Enter insert newlines. Tab inserts
+a tab. Use Ctrl+A followed by Backspace to clear the draft. Type `help()`
+in CETTerm to see the bindings. The input holds at most 65,535 bytes.
+ImGui can reject oversized pastes, so review the draft before running it.
+
+The next onUpdate executes the submitted snapshot in the mod sandbox.
+The upper pane retains the latest 10,000 lines of printed text, return values
+and errors. Select a range and press Ctrl+C or use **Copy output** for all
+retained lines. **Clear output** keeps the draft intact. Closing the overlay
+retains both panes. Reloading mods discards both.
+
+## Probe builds
 
 Requires Meson 1.3+, Ninja, Bash, Git, and zip. For the Windows native target
 also provide clang-cl, lld-link, llvm-lib, and the xwin headers/libraries.
@@ -51,7 +76,7 @@ The first three targets require StyLua or lua-language-server. Formatting target
 only CETTerm's Lua, never the imported parser. The portable exchange tests use
 only the standard library, and the Lua test uses no game objects.
 
-## In-game experiment
+## Native RTTI experiment
 
 1. Extract the Windows RTTI probe ZIP into the Cyberpunk installation directory,
    with CET and RED4ext already installed. Restart the game.

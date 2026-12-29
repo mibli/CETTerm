@@ -26,8 +26,17 @@ if build_plugin or build_tests
   exchange_sources = files('src/console/Exchange.cpp')
 endif
 
+custom_target('editor',
+  input: files(mod_dir / 'init.lua', mod_dir / 'execution.lua'),
+  output: 'CETTerm-editor.zip',
+  command: [bash, archive_script, '-t', '@OUTPUT@',
+    '-a', '@INPUT0@:' + (mod_dir / 'init.lua') + '+0644',
+    '-a', '@INPUT1@:' + (mod_dir / 'execution.lua') + '+0644'],
+  depend_files: archive_script,
+  build_by_default: false)
+
 parser = subproject('DumbLuaParser')
-probe_sources = files(mod_dir / 'init.lua', mod_dir / 'execution.lua', mod_dir / 'bridge.lua')
+probe_sources = files(mod_dir / 'probe.lua', mod_dir / 'execution.lua', mod_dir / 'bridge.lua')
 probe_sources += parser.get_variable('parser_files')
 package_args = ['-a', '@INPUT0@:' + (mod_dir / 'init.lua') + '+0644',
   '-a', '@INPUT1@:' + (mod_dir / 'execution.lua') + '+0644',
