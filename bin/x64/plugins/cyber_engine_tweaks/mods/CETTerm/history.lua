@@ -50,8 +50,7 @@ local function record(source)
     return persistent
 end
 
-local function recall(delta, current)
-    local nextPosition = (position or #entries + 1) + delta
+local function selectEntry(nextPosition, current)
     if nextPosition < 1 or nextPosition > #entries + 1 then
         return nil
     end
@@ -66,4 +65,18 @@ local function recall(delta, current)
     return entries[position]
 end
 
-return { record = record, recall = recall }
+local function recall(delta, current)
+    return selectEntry((position or #entries + 1) + delta, current)
+end
+
+-- Searching does not disturb the current recall position or its saved draft.
+local function search(query, before)
+    for i = (before or #entries + 1) - 1, 1, -1 do
+        if entries[i]:find(query, 1, true) then
+            return i, entries[i]
+        end
+    end
+    return nil, nil
+end
+
+return { record = record, recall = recall, search = search, selectEntry = selectEntry }

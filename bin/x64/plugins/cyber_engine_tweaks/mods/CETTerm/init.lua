@@ -2,6 +2,7 @@ local execution = require("execution")
 local history = require("history")
 local historySaved = true
 local recallFocus = false
+local search
 local inputId = "##source"
 local visible = false
 local source = ""
@@ -23,7 +24,9 @@ if help == nil then
         print([[CETTerm
 Enter                 Run and clear the whole draft
 Shift/Ctrl+Enter      Insert a newline
-Tab                   Insert a tab
+Tab                   Insert a tab in the draft or search query
+Ctrl+R                Search history, repeat for older matches
+                      Enter loads for editing, Esc cancels
 Ctrl+Up / Ctrl+Down   Older / newer command, then restore draft
 Ctrl+A                Select all in the focused pane
 Ctrl+C                Copy selection
@@ -125,6 +128,7 @@ end)
 
 registerForEvent("onOverlayClose", function()
     visible = false
+    search = nil
     refocus = false
 end)
 
@@ -140,6 +144,80 @@ registerForEvent("onUpdate", function()
     status = ({ [0] = "Success", "Compile error", "Runtime error" })[result.status]
     appendOutput(result.output .. result.values .. result.error)
 end)
+
+local function handleSearchKeys()
+    if not ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows) then
+        return
+    end
+    if search and ImGui.IsKeyPressed(ImGuiKey.Escape, false) then
+        search = nil
+        recallFocus = true
+        return
+    end
+    if
+        not (ImGui.IsKeyDown(ImGuiKey.LeftCtrl) or ImGui.IsKeyDown(ImGuiKey.RightCtrl))
+        or not ImGui.IsKeyPressed(ImGuiKey.R, false)
+    then
+        return
+    end
+    if not search then
+        search = { query = "", focus = true }
+        search.index, search.text = history.search("")
+    elseif search.index then
+        local index, text = history.search(search.query, search.index)
+        if index then
+            search.index, search.text = index, text
+        else
+            search.exhausted = true
+        end
+    end
+end
+
+local function drawSearch(height)
+    local preview = search.text or ""
+    ImGui.PushStyleColor(ImGuiCol.FrameBg, 0.18, 0.18, 0.18, 1)
+    ImGui.InputTextMultiline(
+        "##preview",
+        preview,
+        #preview + 1,
+        -1,
+        height,
+        ImGuiInputTextFlags.ReadOnly
+    )
+    ImGui.PopStyleColor()
+
+    local hint = search.exhausted and "Oldest match" or "Ctrl+R older"
+    ImGui.TextUnformatted(
+        search.index and (hint .. "   Enter edit   Esc cancel") or "No match   Esc cancel"
+    )
+
+    if search.focus then
+        ImGui.SetKeyboardFocusHere()
+        search.focus = false
+    end
+    ImGui.SetNextItemWidth(-1)
+    local query, accept = ImGui.InputTextWithHint(
+        "##search",
+        "Search history",
+        search.query,
+        capacity,
+        ImGuiInputTextFlags.EnterReturnsTrue + ImGuiInputTextFlags.AllowTabInput
+    )
+    if query ~= search.query then
+        search.query = query
+        search.index, search.text = history.search(query)
+        search.exhausted = false
+    end
+    if accept then
+        if search.index then
+            source = history.selectEntry(search.index, source) or source
+            search = nil
+            recallFocus = true
+        else
+            ImGui.SetKeyboardFocusHere(-1)
+        end
+    end
+end
 
 local function drawEditor()
     if ImGui.Button("Clear output") then
@@ -157,12 +235,17 @@ local function drawEditor()
         (pending and "Queued" or status) .. (historySaved and "" or " (history not saved)")
     )
 
+    handleSearchKeys()
     local _, height = ImGui.GetContentRegionAvail()
     local frame = ImGui.GetFrameHeight()
     local spacing = ImGui.GetFrameHeightWithSpacing() - frame
     local panes = height - spacing
+    if search then
+        panes = panes - ImGui.GetTextLineHeightWithSpacing() - ImGui.GetFrameHeightWithSpacing()
+    end
+    local text = search and (search.text or "") or source
     local rows = 1
-    for _ in source:gmatch("\n") do
+    for _ in text:gmatch("\n") do
         rows = rows + 1
         if rows == maxInputRows then
             break
@@ -190,6 +273,11 @@ local function drawEditor()
             scrollToBottom = false
         end
         ImGui.EndChild()
+    end
+
+    if search then
+        drawSearch(inputHeight)
+        return
     end
 
     if recallFocus then
