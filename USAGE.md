@@ -24,6 +24,35 @@ until the next load. CET 1.39.2 and 1.40.0 expose `Game` at mod load only
 on reload, so CETTerm restores the snapshot only then and deletes the row
 on either load path. Clear output before exiting to skip saving it.
 
+## Delaying part of a command
+
+Put `--@sleep` and a number of seconds on their own line between complete
+Lua chunks. Fractional seconds work. Use `--@sleep 0` to wait until the
+next CET update. A directive cannot split a loop, function or other Lua block.
+
+```lua
+cettermCount = 3
+print("Starting", cettermCount)
+--@sleep 0.5
+cettermCount = cettermCount + 1
+print("Resumed", cettermCount)
+--@sleep 1
+return cettermCount
+```
+
+Each section runs as a separate Lua chunk. **Locals go out
+of scope at each `--@sleep`.** Use globals to share values across sections.
+Globals also persist across commands, so set them to `nil` when done.
+Each section displays its prints and return values when it finishes.
+Return values do not become arguments to the next section.
+
+CETTerm checks all sections for syntax errors before starting. A runtime
+error stops the remaining sections. History keeps the whole command.
+While **Sleeping**, you can edit the next draft. Wait for completion or
+click **Stop** before submitting it. Stop cancels future sections and
+leaves earlier changes in place. Closing the overlay lets execution
+continue on CET updates. Reloading mods cancels the command.
+
 ## Configuration and logging
 
 CETTerm creates `config.json` in `bin/x64/plugins/cyber_engine_tweaks/mods/CETTerm/`

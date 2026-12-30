@@ -7,6 +7,7 @@ local inputId = "##source"
 local visible = false
 local source = ""
 local pending
+local waiting
 local status = "Ready"
 local output = ""
 local outputLines = 0
@@ -33,7 +34,8 @@ Ctrl+A                Select all in the focused pane
 Ctrl+C                Copy selection
 Ctrl+X / Ctrl+V       Cut / paste in the input
 Ctrl+A, Backspace     Clear input
-Ctrl+Z / Ctrl+Y       Undo / redo]])
+Ctrl+Z / Ctrl+Y       Undo / redo
+--@sleep 0.5          Delay the next section. Only globals carry over.]])
         print("Input limit: " .. (capacity - 1) .. " bytes. Oversized pastes may be rejected.")
         print("Scrollback: " .. maxLines .. " lines. Clear output keeps your draft.")
         print(
@@ -96,15 +98,16 @@ local function saveScrollback()
     assert(saved)
 end
 
-if pcall(takeScrollback) then
-    registerForEvent("onShutdown", function()
-        if not pcall(saveScrollback) then
-            spdlog.warning("Could not save scrollback for reload.")
-        end
-    end)
-else
+local restoreSucceeded = pcall(takeScrollback)
+if not restoreSucceeded then
     spdlog.warning("Scrollback will not survive reload.")
 end
+registerForEvent("onShutdown", function()
+    pending, waiting = nil, nil
+    if restoreSucceeded and not pcall(saveScrollback) then
+        spdlog.warning("Could not save scrollback for reload.")
+    end
+end)
 
 local function inputFlags()
     -- ImGui 1.91 treats focus requests as tab navigation, which AllowTabInput
@@ -136,17 +139,31 @@ registerForEvent("onOverlayClose", function()
     refocus = false
 end)
 
-registerForEvent("onUpdate", function()
-    if not pending then
+registerForEvent("onUpdate", function(delta)
+    local result
+    local prefix = ""
+    if waiting then
+        result = execution.update(waiting, delta)
+        if not result then
+            return
+        end
+    elseif pending then
+        local command = pending
+        pending = nil
+        historySaved = history.record(command)
+        prefix = "> " .. command .. "\n"
+        result = execution.execute(command)
+    else
         return
     end
 
-    local command = pending
-    pending = nil
-    historySaved = history.record(command)
-    local result = execution.execute(command)
-    status = ({ [0] = "Success", "Compile error", "Runtime error" })[result.status]
-    local text = "> " .. command .. "\n" .. result.output .. result.values .. result.error
+    waiting = result.waiting
+    status = waiting and "Sleeping"
+        or ({ [0] = "Success", "Compile error", "Runtime error" })[result.status]
+    local text = prefix .. result.output .. result.values .. result.error
+    if text == "" then
+        return
+    end
     appendOutput(text)
     if config.logCommands then
         local log = result.status == 0 and spdlog.info or spdlog.error
@@ -233,13 +250,22 @@ local function drawEditor()
         output = ""
         outputLines = 0
         scrollToBottom = false
-        status = "Ready"
+        if not waiting then
+            status = "Ready"
+        end
     end
     ImGui.SameLine()
     if ImGui.Button("Copy output") and output ~= "" then
         ImGui.SetClipboardText(output)
     end
     ImGui.SameLine()
+    if waiting then
+        if ImGui.Button("Stop") then
+            waiting = nil
+            status = "Stopped"
+        end
+        ImGui.SameLine()
+    end
     ImGui.TextUnformatted(
         (pending and "Queued" or status) .. (historySaved and "" or " (history not saved)")
     )
@@ -307,6 +333,7 @@ local function drawEditor()
         ImGui.SetKeyboardFocusHere(-1)
         if
             not pending
+            and not waiting
             and (pressed(ImGuiKey.Enter, false) or pressed(ImGuiKey.KeypadEnter, false))
             and source:find("%S")
         then

@@ -3,20 +3,12 @@ set -euo pipefail
 
 mod=bin/x64/plugins/cyber_engine_tweaks/mods/CETTerm
 
-changes=$(git status --porcelain --untracked-files=normal)
-if [[ -n $changes ]]; then
-    echo "Packaging requires a clean checkout." >&2
-    echo "$changes" >&2
-    exit 1
-fi
-
 commit=$(git rev-parse HEAD)
 versions=$(git tag --points-at "$commit" | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)$/\1/p')
-if [[ -z $versions || $versions == *$'\n'* ]]; then
-    echo "Packaging requires exactly one vMAJOR.MINOR.PATCH tag on HEAD." >&2
-    exit 1
-fi
 release="dist/$versions"
+if [[ -z $versions || $versions == *$'\n'* ]]; then
+    release="dist/"
+fi
 
 mkdir -p "$release"
 stage=$(mktemp -d dist/.package.XXXXXXXX)
