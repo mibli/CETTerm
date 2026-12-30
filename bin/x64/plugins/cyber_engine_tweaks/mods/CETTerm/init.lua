@@ -1,7 +1,8 @@
 local execution = require("execution")
 local history = require("history")
 local historySaved = true
-local recallFocus = false
+local focusInput = false
+local focusOnOpen = false
 local search
 local inputId = "##source"
 local visible = false
@@ -29,7 +30,8 @@ Shift/Ctrl+Enter      Insert a newline
 Tab                   Insert a tab in the draft or search query
 Ctrl+R                Search history, repeat for older matches
                       Enter loads for editing, Esc cancels
-Ctrl+Up / Ctrl+Down   Older / newer command, then restore draft
+Up / Down             Older / newer command on a single line
+Ctrl+Up / Ctrl+Down   Browse history on any line
 Ctrl+A                Select all in the focused pane
 Ctrl+C                Copy selection
 Ctrl+X / Ctrl+V       Cut / paste in the input
@@ -131,10 +133,12 @@ end
 
 registerForEvent("onOverlayOpen", function()
     visible = true
+    focusOnOpen = config.autoFocus
 end)
 
 registerForEvent("onOverlayClose", function()
     visible = false
+    focusOnOpen, focusInput = false, false
     search = nil
     refocus = false
 end)
@@ -177,7 +181,7 @@ local function handleSearchKeys()
     end
     if search and ImGui.IsKeyPressed(ImGuiKey.Escape, false) then
         search = nil
-        recallFocus = true
+        focusInput = true
         return
     end
     if
@@ -238,11 +242,31 @@ local function drawSearch(height)
         if search.index then
             source = history.selectEntry(search.index, source) or source
             search = nil
-            recallFocus = true
+            focusInput = true
         else
             ImGui.SetKeyboardFocusHere(-1)
         end
     end
+end
+
+local function historyDirection(rows)
+    local down = ImGui.IsKeyDown
+    if
+        down(ImGuiKey.LeftShift)
+        or down(ImGuiKey.RightShift)
+        or down(ImGuiKey.LeftAlt)
+        or down(ImGuiKey.RightAlt)
+        or down(ImGuiKey.LeftSuper)
+        or down(ImGuiKey.RightSuper)
+    then
+        return nil
+    end
+    -- CET's multiline binding does not expose the caret row.
+    if rows > 1 and not (down(ImGuiKey.LeftCtrl) or down(ImGuiKey.RightCtrl)) then
+        return nil
+    end
+    return ImGui.IsKeyPressed(ImGuiKey.UpArrow, false) and -1
+        or ImGui.IsKeyPressed(ImGuiKey.DownArrow, false) and 1
 end
 
 local function drawEditor()
@@ -315,7 +339,7 @@ local function drawEditor()
         return
     end
 
-    if recallFocus then
+    if focusInput then
         ImGui.SetKeyboardFocusHere()
     end
     local submitted
@@ -326,8 +350,8 @@ local function drawEditor()
     if submitted and (ImGui.IsKeyDown(ImGuiKey.LeftAlt) or ImGui.IsKeyDown(ImGuiKey.RightAlt)) then
         submitted = false
     end
-    refocus = submitted or recallFocus
-    recallFocus = false
+    refocus = submitted or focusInput
+    focusInput = false
     local pressed = ImGui.IsKeyPressed
     if submitted then
         ImGui.SetKeyboardFocusHere(-1)
@@ -340,18 +364,14 @@ local function drawEditor()
             pending = source
             source = ""
         end
-    elseif
-        ImGui.IsItemActive()
-        and (ImGui.IsKeyDown(ImGuiKey.LeftCtrl) or ImGui.IsKeyDown(ImGuiKey.RightCtrl))
-    then
-        local delta = pressed(ImGuiKey.UpArrow, false) and -1
-            or pressed(ImGuiKey.DownArrow, false) and 1
+    elseif ImGui.IsItemActive() then
+        local delta = historyDirection(rows)
         local recalled = delta and history.recall(delta, source)
         if recalled then
             source = recalled
             -- An active ImGui field ignores replacement text until its ID changes.
             inputId = inputId == "##source" and "##recall" or "##source"
-            recallFocus = true
+            focusInput = true
         end
     end
 end
@@ -364,6 +384,11 @@ registerForEvent("onDraw", function()
     ImGui.SetNextWindowSize(640, 440, ImGuiCond.FirstUseEver)
     if ImGui.Begin("CETTerm") then
         drawEditor()
+        -- A later window appearing on the opening frame can cancel keyboard focus.
+        if focusOnOpen then
+            focusOnOpen = false
+            focusInput = not search and not ImGui.IsItemActive()
+        end
     end
     ImGui.End()
 end)

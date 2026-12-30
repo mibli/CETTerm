@@ -16,9 +16,9 @@ trap 'rm -rf -- "$stage"' EXIT
 
 mkdir -p "$stage/$mod"
 for file in init.lua config.lua execution.lua history.lua; do
-    git show "$commit:$mod/$file" > "$stage/$mod/$file"
+    cp "$mod/$file" "$stage/$mod/$file"
 done
-git show "$commit:LICENSE" > "$stage/$mod/LICENSE"
+cp "LICENSE" "$stage/$mod/LICENSE"
 
 (cd "$stage" && zip -qX CETTerm.zip "$mod/"*)
 mv "$stage/CETTerm.zip" "$release/CETTerm.zip"

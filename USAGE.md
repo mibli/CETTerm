@@ -62,9 +62,13 @@ on first load. Edit it and use **Reload All Mods** in CET (or restart the game).
 {
     "scrollbackLines": 10000,
     "historyCommands": 1000,
+    "autoFocus": true,
     "logCommands": true
 }
 ```
+
+With `autoFocus` enabled (the default), CETTerm focuses the input once each
+time the overlay opens. Set it to `false` to keep focus with another window.
 
 Both limits are positive integers. Reducing a limit discards older entries
 on load. Missing keys use defaults. An invalid setting leaves the file and
@@ -80,8 +84,10 @@ synchronize commands or results with CET's console.
 
 ### Command history
 
-With the input focused, Ctrl+Up recalls older submissions and Ctrl+Down moves
-forward. Moving past the newest entry restores the unfinished draft. Recall
+With a single-line or empty draft, Up recalls older commands and Down moves
+forward. Ctrl+Up and Ctrl+Down work with any draft. Once the input spans
+multiple lines, plain arrows move the caret, even on the first or last line.
+Moving past the newest entry restores the unfinished draft. Recall
 only fills the editor. Press Enter to run a recalled command.
 
 Press Ctrl+R in CETTerm to search newest first. Type a literal, case-sensitive

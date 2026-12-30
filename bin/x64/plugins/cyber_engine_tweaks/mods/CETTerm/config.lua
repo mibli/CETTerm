@@ -1,6 +1,7 @@
 local defaults = [[{
     "scrollbackLines": 10000,
     "historyCommands": 1000,
+    "autoFocus": true,
     "logCommands": true
 }
 ]]

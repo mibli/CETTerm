@@ -34,9 +34,12 @@ on first load. Edit it and use **Reload All Mods** in CET (or restart the game).
 {
     "scrollbackLines": 10000,
     "historyCommands": 1000,
+    "autoFocus": true,
     "logCommands": true
 }
 ```
+
+Set `autoFocus` to `false` to leave keyboard focus alone when the overlay opens.
 
 ## Usage
 
